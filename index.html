@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!--
+        SEO: title reflects game state context better.
+        The pipe separator is a common convention for branding | page.
+    -->
+    <title>OPERATION: BLUE ICE | Surveillance Dashboard</title>
+
+    <!--
+        PERFORMANCE: preconnect tells the browser to open the TCP
+        connection to fonts.gstatic.com early, before the CSS even parses.
+        We add the second preconnect for gstatic which is where the actual
+        font files live — many devs forget this second one.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=VT323&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<!--
+    VISUAL: CRT scanline overlay. Pure decorative — aria-hidden removes
+    it from the accessibility tree entirely. Screen readers won't
+    announce "scanlines div" which would be noise.
+-->
+<div class="scanlines" aria-hidden="true"></div>
+
+
+<!-- ============================================================
+     BUST OVERLAY
+     role="alertdialog" is more specific than role="alert" here
+     because it's a modal that requires user interaction (a button).
+     aria-modal="true" tells screen readers to ignore content behind it.
+     aria-labelledby points to the h2 title for context.
+     We drop to h2 here since h1 lives in the boot/game screen.
+     ============================================================ -->
+<div
+    id="bust-overlay"
+    class="bust-overlay hidden"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="bust-title"
+    aria-describedby="bust-quote"
+    aria-live="assertive"
+>
+    <div class="bust-card">
+        <!-- Decorative noise — hidden from a11y tree -->
+        <div class="noise-bg" aria-hidden="true" style="position:absolute;inset:0;opacity:.15;pointer-events:none;"></div>
+
+        <!-- Dropped from h1 → h2. Only ONE h1 per page (see boot screen). -->
+        <h2 class="bust-card__title" id="bust-title">BUSTED</h2>
+        <div class="bust-card__divider" aria-hidden="true"></div>
+
+        <!--
+            blockquote is semantically correct for a quote.
+            The id is referenced by aria-describedby above.
+        -->
+        <blockquote class="bust-card__quote" id="bust-quote"></blockquote>
+
+        <!--
+            dl (description list) is the correct semantic element
+            for label/value pairs — replaces the div grid approach.
+            Screen readers announce these as "term: definition" pairs.
+        -->
+        <dl class="bust-card__stats">
+            <dt class="bust-card__label">Alias</dt>
+            <dd class="bust-card__value" id="bust-name"></dd>
+
+            <dt class="bust-card__label">Empire Earnings</dt>
+            <dd class="bust-card__value bust-card__value--clean" id="bust-earned"></dd>
+
+            <dt class="bust-card__label">Product Moved</dt>
+            <dd class="bust-card__value bust-card__value--cooked" id="bust-cooked"></dd>
+        </dl>
+
+        <!--
+            type="button" is EXPLICIT here. Without it, any button
+            inside a form defaults to type="submit". Good habit always.
+        -->
+        <button
+            id="btn-new-identity"
+            class="retro-btn"
+            type="button"
+            style="min-width:14rem;"
+        >
+            CREATE NEW IDENTITY
+        </button>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     BOOT SCREEN
+     aria-hidden will be toggled to "true" by JS when game starts,
+     so screen readers stop seeing this section entirely.
+     The single h1 lives here — the game's primary identity.
+     ============================================================ -->
+<div id="boot-screen" class="boot-screen" aria-hidden="false">
+    <div class="retro-panel" style="padding:2rem;">
+
+        <div class="boot-screen__header">
+            <!-- Decorative dot — no a11y value -->
+            <div class="boot-screen__dot" aria-hidden="true"></div>
+            <div>
+                <!-- THE one true h1 on this page -->
+                <h1 class="boot-screen__title">OPERATION: BLUE ICE</h1>
+                <!--
+                    visually-hidden alternative: instead of inline color,
+                    use a semantic element. <small> implies lesser importance
+                    which fits "subtitle" content perfectly.
+                -->
+                <small style="font-size:.75rem;color:#666;">CONFIDENTIAL // EYES ONLY</small>
+            </div>
+        </div>
+
+        <!--
+            novalidate: we handle validation in JS ourselves.
+            Without it, browser native validation UI fires before our
+            custom error display logic, creating a confusing double-message.
+
+            action="#" prevents hard page reload if JS somehow fails.
+            autocomplete="off" is correct — no browser autofill on an alias field.
+        -->
+        <form
+            id="login-form"
+            class="boot-screen__field"
+            action="#"
+            autocomplete="off"
+            novalidate
+        >
+            <label for="alias-input">ENTER ALIAS</label>
+
+            <!--
+                aria-describedby links this input to the error message div.
+                Screen readers will announce the error after the field label
+                when the user focuses the input. Essential for form UX.
+
+                aria-required="true" communicates required state before
+                the user even tries to submit.
+            -->
+            <input
+                id="alias-input"
+                class="boot-screen__input"
+                type="text"
+                placeholder="HEISENBERG"
+                maxlength="20"
+                aria-required="true"
+                aria-describedby="login-error"
+                spellcheck="false"
+                autocorrect="off"
+                autocapitalize="characters"
+            >
+
+            <!--
+                aria-live="polite" on the error so it's announced when
+                it changes, without interrupting the user.
+                role="alert" would be too aggressive here.
+                min-height instead of fixed height — more resilient to
+                multi-line error messages.
+            -->
+            <div
+                id="login-error"
+                aria-live="polite"
+                style="color:var(--bb-red);font-size:.8rem;margin-top:.25rem;min-height:1.2rem;"
+            ></div>
+
+            <!--
+                type="submit" is EXPLICIT and correct inside a form.
+                width:100% stays — full-width CTA is good UX on login.
+            -->
+            <button
+                type="submit"
+                class="retro-btn"
+                style="width:100%;margin-top:.75rem;"
+            >
+                INITIALIZE COOK
+            </button>
+        </form>
+
+        <!--
+            aria-live="polite" on quote rotator so screen readers
+            announce quote changes without being disruptive.
+        -->
+        <div class="quote-rotator" id="boot-quote" aria-live="polite"></div>
+        <p class="boot-screen__hint">No half measures.</p>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     GAME DASHBOARD
+     aria-hidden="true" set initially — toggled by JS on login.
+     <main> gives screen readers a "skip to main content" landmark.
+     ============================================================ -->
+<main id="game-container" class="game-container hidden" aria-hidden="true">
+
+    <!-- ── TOP STATUS BOARD ─────────────────────────────────────
+         Using <dl> (description list) for stat label/value pairs.
+         This is semantically the most correct element for key:value
+         data in HTML. Screen readers say "Dirty Money: $0" etc.
+         ─────────────────────────────────────────────────────── -->
+    <div class="status-board" role="region" aria-label="Empire Statistics">
+        <dl class="status-card status-card--dirty">
+            <dt class="status-card__label">Dirty Money</dt>
+            <dd class="status-card__value" id="stat-dirty">$0</dd>
+        </dl>
+        <dl class="status-card status-card--clean">
+            <dt class="status-card__label">Clean Money</dt>
+            <dd class="status-card__value" id="stat-clean">$0</dd>
+        </dl>
+        <dl class="status-card status-card--product">
+            <dt class="status-card__label">Blue Sky Stock</dt>
+            <dd class="status-card__value" id="stat-product">0u</dd>
+        </dl>
+        <dl class="status-card status-card--purity">
+            <dt class="status-card__label">Purity</dt>
+            <dd class="status-card__value" id="stat-purity">50%</dd>
+        </dl>
+        <dl class="status-card status-card--dealers">
+            <dt class="status-card__label">Street Network</dt>
+            <dd class="status-card__value" id="stat-dealers">0</dd>
+        </dl>
+
+        <!--
+            Progress bars: role="progressbar" is the correct ARIA role.
+            aria-valuenow/min/max give screen readers the numeric value.
+            aria-label provides context ("Heat level").
+            JS must update aria-valuenow when the bar updates.
+        -->
+        <dl class="status-card status-card--heat">
+            <dt class="status-card__label">Heat</dt>
+            <dd class="status-card__value" id="stat-heat">0%</dd>
+            <div
+                class="mini-track"
+                role="progressbar"
+                aria-label="Heat level"
+                aria-valuenow="0"
+                aria-valuemin="0"
+                aria-valuemax="100"
+            >
+                <div class="mini-fill" id="mini-heat"></div>
+            </div>
+        </dl>
+        <dl class="status-card status-card--invest">
+            <dt class="status-card__label">DEA Investigation</dt>
+            <dd class="status-card__value" id="stat-invest">0%</dd>
+            <div
+                class="mini-track"
+                role="progressbar"
+                aria-label="DEA Investigation level"
+                aria-valuenow="0"
+                aria-valuemin="0"
+                aria-valuemax="100"
+            >
+                <div class="mini-fill" id="mini-invest"></div>
+            </div>
+        </dl>
+        <dl class="status-card status-card--price">
+            <dt class="status-card__label">Street Price / u</dt>
+            <dd class="status-card__value" id="stat-price">$0</dd>
+        </dl>
+    </div>
+
+
+    <div class="dashboard-grid">
+
+        <!-- ── THE LAB ──────────────────────────────────────────── -->
+        <section class="dash-section" aria-labelledby="lab-title">
+            <header class="dash-header">
+                <h2 class="dash-header__title" id="lab-title">THE LAB</h2>
+                <!--
+                    aria-hidden on decorative quotes — they add flavour
+                    but shouldn't be announced mid-navigation.
+                -->
+                <span class="dash-header__sub" aria-hidden="true">"Apply yourself."</span>
+            </header>
+
+            <div class="formula-bar">
+                <label class="label-xs" style="margin-bottom:.4rem;display:block;">
+                    Active Formula
+                </label>
+                <!--
+                    role="group" with aria-label groups the formula
+                    radio/toggle buttons semantically.
+                -->
+                <div
+                    class="formula-options"
+                    id="formula-box"
+                    role="group"
+                    aria-label="Select active formula"
+                >
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+
+            <div class="lab-cook-area" style="margin:1rem 0;">
+                <!--
+                    type="button" — NOT inside a form, but being explicit
+                    is always better practice. Prevents any edge case.
+                -->
+                <button
+                    class="retro-btn btn-cook"
+                    type="button"
+                    data-action="cook"
+                    style="width:100%;font-size:1.2rem;letter-spacing:.05em;"
+                >
+                    INITIATE COOK
+                </button>
+                <p class="lab-cook-hint" id="cook-hint" aria-live="polite">
+                    RV capacity: 0 / 100
+                </p>
+            </div>
+
+            <!--
+                Both progress bars get full ARIA progressbar treatment.
+                The label text inside is a visual duplicate — we keep it
+                for the CRT aesthetic but aria-label is what matters.
+            -->
+            <div
+                class="progress-track"
+                role="progressbar"
+                aria-label="Lab capacity"
+                aria-valuenow="0"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                style="margin-bottom:.75rem;"
+            >
+                <div class="progress-fill" id="bar-lab-cap" style="width:0%"></div>
+                <div class="progress-label" aria-hidden="true">LAB CAPACITY</div>
+            </div>
+            <div
+                class="progress-track"
+                role="progressbar"
+                aria-label="Purity profile"
+                aria-valuenow="0"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                style="margin-bottom:1rem;"
+            >
+                <div class="progress-fill progress-fill--purity" id="bar-purity" style="width:0%"></div>
+                <div class="progress-label" aria-hidden="true">PURITY PROFILE</div>
+            </div>
+
+            <div class="panel-subheader">Equipment &amp; Notes</div>
+            <div class="upgrades-list" id="lab-upgrades"></div>
+        </section>
+
+
+        <!-- ── THE EMPIRE ───────────────────────────────────────── -->
+        <section class="dash-section" aria-labelledby="empire-title">
+            <header class="dash-header">
+                <h2 class="dash-header__title" id="empire-title">THE EMPIRE</h2>
+                <span class="dash-header__sub" aria-hidden="true">"I am in the empire business."</span>
+            </header>
+
+            <!--
+                Same dl pattern for the empire summary stats.
+            -->
+            <dl class="empire-summary">
+                <div class="empire-stat">
+                    <dt class="empire-stat__label">Distribution</dt>
+                    <dd class="empire-stat__value" id="empire-tier">Street Level</dd>
+                </div>
+                <div class="empire-stat">
+                    <dt class="empire-stat__label">Dealers Active</dt>
+                    <dd class="empire-stat__value" id="empire-dealers">0</dd>
+                </div>
+            </dl>
+
+            <div class="panel-subheader">Recruitment &amp; Connections</div>
+            <div class="upgrades-list" id="empire-upgrades"></div>
+
+            <!--
+                aria-label on the button group describes the action context.
+                data-amount="-1" convention for "sell all" is clean — document
+                this in your game.js with a comment so future-you remembers.
+            -->
+            <div
+                class="sell-actions"
+                role="group"
+                aria-label="Sell product"
+                style="margin-top:.75rem;display:grid;grid-template-columns:1fr 1fr;gap:.5rem;"
+            >
+                <button type="button" class="retro-btn" data-action="sell" data-amount="10">Sell 10u</button>
+                <button type="button" class="retro-btn" data-action="sell" data-amount="100">Sell 100u</button>
+                <button type="button" class="retro-btn" data-action="sell" data-amount="-1">Sell All</button>
+                <!--
+                    Hidden by default — JS toggles display when Lydia unlocked.
+                    aria-hidden mirrors the visual hidden state.
+                -->
+                <button
+                    type="button"
+                    class="retro-btn"
+                    data-action="bulk-export"
+                    id="btn-lydia"
+                    style="display:none;background:var(--bb-yellow);"
+                    aria-hidden="true"
+                >
+                    Lydia Export
+                </button>
+            </div>
+        </section>
+
+
+        <!-- ── THE FIXERS ───────────────────────────────────────── -->
+        <section class="dash-section" aria-labelledby="fixers-title">
+            <header class="dash-header">
+                <h2 class="dash-header__title" id="fixers-title">THE FIXERS</h2>
+                <span class="dash-header__sub" aria-hidden="true">"Better Call Saul!"</span>
+            </header>
+
+            <dl class="launder-board">
+                <div class="launder-stat">
+                    <dt class="launder-stat__label">Auto-Launder Rate</dt>
+                    <dd class="launder-stat__value" id="launder-rate">$0 / tick</dd>
+                </div>
+            </dl>
+
+            <div class="panic-grid" style="margin:.75rem 0;display:grid;gap:.5rem;">
+                <!--
+                    disabled state is fine. aria-describedby on the
+                    cooldown text means screen readers announce it
+                    when the button is focused.
+                -->
+                <button
+                    type="button"
+                    class="retro-btn"
+                    id="btn-saul"
+                    disabled
+                    aria-describedby="saul-cooldown"
+                    style="background:#f5c518;"
+                >
+                    ☎ BETTER CALL SAUL
+                </button>
+                <!--
+                    aria-live="polite" so cooldown timer updates are
+                    announced without being disruptive.
+                -->
+                <div
+                    id="saul-cooldown"
+                    aria-live="polite"
+                    style="font-size:.7rem;color:#888;text-align:center;min-height:1rem;"
+                ></div>
+            </div>
+
+            <div class="panel-subheader">Money Laundering Fronts</div>
+            <div class="upgrades-list" id="fixer-upgrades"></div>
+
+            <div
+                class="manual-launder"
+                role="group"
+                aria-label="Manual laundering"
+                style="margin-top:.75rem;display:grid;grid-template-columns:1fr 1fr;gap:.5rem;"
+            >
+                <button type="button" class="retro-btn" data-action="launder" data-amount="100">Wash $100</button>
+                <button type="button" class="retro-btn" data-action="launder" data-amount="500">Wash $500</button>
+                <button type="button" class="retro-btn" data-action="launder" data-amount="1000">Wash $1k</button>
+                <button type="button" class="retro-btn" data-action="launder" data-amount="-1">Wash All</button>
+            </div>
+        </section>
+    </div>
+
+
+    <!-- ── BOTTOM: LOG + LEGENDS ──────────────────────────────── -->
+    <div class="bottom-grid">
+
+        <div class="retro-panel" style="flex:2;">
+            <div class="panel-subheader" style="margin:-.75rem -.75rem .75rem;">
+                <!--
+                    <time> element gives machines (and screen readers)
+                    a semantic clock. datetime attr would hold ISO value
+                    if this were a real timestamp. For a game clock it's
+                    decorative but still a good habit.
+                -->
+                Surveillance Log — <time id="log-clock" aria-live="off">--:--:--</time>
+            </div>
+            <!--
+                aria-live="polite" means new log entries are announced
+                after the user finishes their current interaction.
+                "assertive" would be too aggressive for a log feed.
+            -->
+            <div class="terminal-panel">
+                <div
+                    class="terminal-panel__body"
+                    id="log-body"
+                    role="log"
+                    aria-live="polite"
+                    aria-label="Surveillance activity log"
+                ></div>
+            </div>
+        </div>
+
+        <div class="retro-panel" style="flex:1;">
+            <div class="panel-subheader" style="margin:-.75rem -.75rem .75rem;">
+                Street Legends
+            </div>
+            <!--
+                <caption> is the correct semantic way to title a table.
+                It's visually hidden via CSS but announced by screen readers.
+                Much better than the div-based header above the table.
+            -->
+            <table class="legends-table">
+                <caption class="sr-only">Leaderboard of known associates</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Alias</th>
+                        <th scope="col" style="text-align:right;">Score</th>
+                        <th scope="col" style="text-align:right;">Cooked</th>
+                    </tr>
+                </thead>
+                <tbody id="legends-table-body"></tbody>
+            </table>
+
+            <!--
+                aria-label is explicit about the destructive action.
+                This is a "danger zone" button — the label should be
+                crystal clear, especially for screen reader users.
+            -->
+            <button
+                id="btn-wipe-save"
+                type="button"
+                class="retro-btn"
+                aria-label="Destroy save data permanently"
+                style="width:100%;margin-top:.75rem;background:#ffdddd;color:#900;border-color:#900;font-size:.75rem;"
+            >
+                ✕ DESTROY SAVE
+            </button>
+        </div>
+
+    </div>
+					<!-- ── MODAL OVERLAY ──────────────────────────────────────── -->
+		<div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+			<div class="modal-card">
+
+				<div class="modal-card__header">
+					<span id="modal-portrait" class="modal-card__portrait" aria-hidden="true"></span>
+					<div>
+						<span id="modal-tag"   class="modal-card__tag"></span>
+						<h2   id="modal-title" class="modal-card__title pixel-font"></h2>
+					</div>
+				</div>
+
+				<p  id="modal-desc"    class="modal-card__desc"></p>
+				<p  id="modal-quote"   class="modal-card__quote"></p>
+				<p  id="modal-warning" class="modal-card__warning" aria-live="assertive"></p>
+
+				<div id="modal-choices" class="modal-card__choices"></div>
+
+			</div>
+		</div>
+
+		<!-- ── FALL GUY PANEL trigger buttons (inside your fixers section) -->
+		<section class="panel panel--fixers">
+			<h2 class="panel-title">Partners in Crime <span class="panel-quote">"Everyone's a suspect."</span></h2>
+
+			<!-- ✅ ADD THIS HINT BLOCK -->
+			<div class="associates-hint">
+				<span class="hint-icon">⚠️</span>
+				<span>Click any associate to <strong>snitch to the DEA</strong> — eliminates their heat on you, but your morality takes a hit.</span>
+			</div>
+			<!-- ✅ END ADD -->
+
+			<table class="associates-table">
+						<div class="fall-guy-grid">
+					<button class="retro-btn retro-btn--dark" onclick="openFallGuyModal('combo')">
+						🧢 COMBO
+					</button>
+					<button class="retro-btn retro-btn--dark" onclick="openFallGuyModal('tuco')">
+						😤 TUCO
+					</button>
+					<button class="retro-btn retro-btn--dark" onclick="openFallGuyModal('hector')">
+						🔔 HECTOR
+					</button>
+					<button class="retro-btn retro-btn--dark" onclick="openFallGuyModal('gus')">
+						🍗 GUS
+					</button>
+				</div>
+			</table>
+		</section>
+
+
+
+
+
+</main>
+
+<!--
+    Script at end of body = correct. DOM is ready when script runs.
+    No need for DOMContentLoaded wrappers in game.js as a result.
+    If you ever move it to <head>, add defer attribute.
+-->
+<!-- bottom of <body>, order matters -->
+
+<!-- 1. Data first — pure arrays, no dependencies -->
+<script src="assets/data/fallGuys.js"></script>
+<script src="assets/data/events.js"></script>
+
+<!-- 2. Systems second — they read the data arrays -->
+<script src="assets/systems/modal.js"></script>
+<script src="assets/systems/morality.js"></script>
+<script src="assets/systems/fallGuy.js"></script>
+<script src="assets/systems/events.js"></script>
+
+<!-- 3. Game last — it orchestrates everything -->
+<script src="assets/game.js"></script>
+
+</body>
+</html>
